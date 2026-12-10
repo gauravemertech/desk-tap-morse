@@ -12,9 +12,11 @@ Place your MacBook on a firm desk and tap the surface close to it, using the sam
 | `Enter` | Finish a letter in manual mode. |
 | `Space` | Insert a word space in manual mode. |
 | `↑` / `↓` | Increase or decrease sensitivity. |
-| `Delete` | Undo the last symbol or letter. |
+| **Backspace** or `Delete` | Erase the last pending tap or symbol, or the last character of the decoded text. |
+| `........` | Erase the last decoded character using Morse’s eight-dot error signal. In automatic mode, tap eight singles about a second apart, then wait three seconds. In manual mode, finish the signal with `Enter`. |
 | `P` / `C` | Pause or resume / clear. |
 | `⌘C` | Copy the decoded text. |
+| `⌃⌘F` | Toggle full screen. You can also use the window’s green button or drag an edge to resize. |
 
 To try **HI** with automatic spacing, tap `....`, wait three seconds, then tap `..`. Keep still for another three seconds. If the app counts extra taps, press `↓`. If it misses taps, press `↑`.
 

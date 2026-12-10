@@ -104,6 +104,13 @@ static void WakeAccelerometer(void) {
 @end
 
 static const NSUInteger historyLength = 180;
+static const CGFloat panelInset = 32;
+static const CGFloat transcriptTop = 131;
+
+static NSRect TranscriptFrame(NSSize size) {
+    CGFloat height = MAX(158, MIN(380, floor(size.height * 0.35)));
+    return NSMakeRect(panelInset, transcriptTop, size.width - 2 * panelInset, height);
+}
 
 @interface VibrationView : NSView
 @property (copy) NSString *sensorError;
@@ -138,6 +145,7 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
     CFTimeInterval _opened;
     CFTimeInterval _ignoreUntil;
     MorseInput *_morse;
+    NSButton *_backspaceButton;
     TapDetector _detector;
     double _sensitivity;
     BOOL _paused;
@@ -149,6 +157,16 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
         _opened = CACurrentMediaTime();
         _morse = [MorseInput new];
         _sensitivity = 6.5;
+        _backspaceButton = [NSButton buttonWithTitle:@"Backspace" target:self action:@selector(backspace:)];
+        _backspaceButton.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        _backspaceButton.enabled = NO;
+        _backspaceButton.toolTip = @"Erase the last symbol or letter. Keyboard shortcut: Delete.";
+        _backspaceButton.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:_backspaceButton];
+        [NSLayoutConstraint activateConstraints:@[
+            [_backspaceButton.topAnchor constraintEqualToAnchor:self.topAnchor constant:transcriptTop + 11],
+            [_backspaceButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-50]
+        ]];
     }
     return self;
 }
@@ -200,7 +218,22 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
         _filled = MIN(_filled + 1, historyLength);
     }
     _pendingPeak = 0;
+    BOOL canBackspace = _morse.pendingDot || _morse.symbols.length || _morse.text.length;
+    if (_backspaceButton.enabled != canBackspace) _backspaceButton.enabled = canBackspace;
     self.needsDisplay = YES;
+}
+
+- (void)finishControlInput {
+    // A physical keypress or mouse click can vibrate the chassis.
+    _queuedTap = 0;
+    _ignoreUntil = CACurrentMediaTime() + 0.28;
+    self.needsDisplay = YES;
+}
+
+- (void)backspace:(id)sender {
+    [_morse undo];
+    [self finishControlInput];
+    if (sender) [self.window makeFirstResponder:self];
 }
 
 - (void)keyDown:(NSEvent *)event {
@@ -230,8 +263,9 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
             _next = 0;
             _filled = 0;
         }
-    } else if (character == NSDeleteCharacter || character == NSBackspaceCharacter) {
-        [_morse undo];
+    } else if (character == NSDeleteCharacter || character == NSBackspaceCharacter || character == NSDeleteFunctionKey) {
+        [self backspace:nil];
+        return;
     } else if (character == NSUpArrowFunctionKey) {
         _sensitivity = fmax(3, _sensitivity / 1.25);
     } else if (character == NSDownArrowFunctionKey) {
@@ -240,10 +274,7 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
         [super keyDown:event];
         return;
     }
-    // The physical keypress can vibrate the chassis. Leave it out of Morse input.
-    _queuedTap = 0;
-    _ignoreUntil = CACurrentMediaTime() + 0.28;
-    self.needsDisplay = YES;
+    [self finishControlInput];
 }
 
 - (void)drawTranscriptInRect:(NSRect)card foreground:(NSColor *)bright
@@ -251,18 +282,22 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
     [RGB(0x101a2b) setFill];
     [[NSBezierPath bezierPathWithRoundedRect:card xRadius:16 yRadius:16] fill];
     NSFont *label = [NSFont systemFontOfSize:12 weight:NSFontWeightSemibold];
-    NSFont *letterFont = [NSFont systemFontOfSize:47 weight:NSFontWeightBold];
     CGFloat left = NSMinX(card) + 22;
     CGFloat top = NSMinY(card);
+    NSRect textArea = NSMakeRect(left, top + 39, card.size.width - 44, card.size.height - 100);
+    CGFloat letterSize = MAX(30, MIN(80, floor(textArea.size.height / 2.35)));
+    NSFont *letterFont = [NSFont systemFontOfSize:letterSize weight:NSFontWeightBold];
     DrawText(@"DECODED TEXT", left, top + 17, label, muted);
 
     NSString *transcript = _morse.text;
     if (transcript.length) {
-        NSUInteger capacity = (NSUInteger)((card.size.width - 46) / 40) * 2;
+        CGFloat lineHeight = ceil(letterFont.ascender - letterFont.descender + letterFont.leading);
+        NSUInteger rows = MAX(1, (NSUInteger)floor(textArea.size.height / lineHeight));
+        NSUInteger capacity = MAX(1, (NSUInteger)floor(textArea.size.width / letterSize)) * rows;
         if (transcript.length > capacity) {
             transcript = [@"…" stringByAppendingString:[transcript substringFromIndex:transcript.length - capacity]];
         }
-        [transcript drawWithRect:NSMakeRect(left, top + 39, card.size.width - 44, 114)
+        [transcript drawWithRect:textArea
              options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingTruncatesLastVisibleLine
           attributes:@{NSFontAttributeName: letterFont, NSForegroundColorAttributeName: bright}
              context:nil];
@@ -277,11 +312,15 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
     }
     if (_morse.pendingDot) [marks addObject:@"·"];
     NSString *sequence = marks.count ? [marks componentsJoinedByString:@"  "] : @"Waiting for a tap";
-    NSString *candidate = _morse.candidate;
+    NSString *candidate = _morse.pendingBackspace ? @"Backspace" : _morse.candidate;
     if (candidate) sequence = [sequence stringByAppendingFormat:@"    →    %@", candidate];
     DrawText(@"CURRENT LETTER", left, NSMaxY(card) - 57, label, muted);
-    DrawText(sequence, left, NSMaxY(card) - 38, [NSFont systemFontOfSize:20 weight:NSFontWeightSemibold],
-             marks.count ? mint : muted);
+    NSMutableParagraphStyle *sequenceStyle = [NSMutableParagraphStyle new];
+    sequenceStyle.lineBreakMode = NSLineBreakByTruncatingTail;
+    [sequence drawInRect:NSMakeRect(left, NSMaxY(card) - 38, textArea.size.width, 30)
+          withAttributes:@{NSFontAttributeName: [NSFont systemFontOfSize:20 weight:NSFontWeightSemibold],
+                           NSForegroundColorAttributeName: marks.count ? mint : muted,
+                           NSParagraphStyleAttributeName: sequenceStyle}];
 }
 
 - (void)drawRect:(NSRect)dirtyRect {
@@ -299,7 +338,7 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
     DrawText(@"Desk Tap Morse", 32, 21, [NSFont systemFontOfSize:36 weight:NSFontWeightBold], bright);
     DrawText(@"1 tap  •     2 quick taps  —", 34, 73, small, mint);
     NSString *timing = _morse.automaticSpacing
-        ? @"Automatic  ·  1 s between symbols  ·  3 s between letters  ·  5 s between words"
+        ? @"Auto  ·  1 s between symbols  ·  3 s between letters  ·  5 s for a space"
         : @"Tap at your pace  ·  Enter adds the letter  ·  Space starts a word";
     DrawText(timing, 34, 96, small, muted);
 
@@ -311,20 +350,29 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
     CGFloat statusWidth = [status sizeWithAttributes:@{NSFontAttributeName: statusFont}].width;
     DrawText(status, width - 32 - statusWidth, 42, statusFont, live && !_paused ? mint : muted);
 
-    [self drawTranscriptInRect:NSMakeRect(32, 131, width - 64, 210)
-                    foreground:bright muted:muted accent:mint];
-    NSRect card = NSMakeRect(32, 357, width - 64, height - 412);
+    double threshold = TapThreshold(_detector, _sensitivity);
+    NSString *sensitivity = [NSString stringWithFormat:@"↑/↓  Sensitivity   ·   Tap threshold %.1f milli‑g", threshold];
+    NSString *keys = @"M  Mode    P  Pause    Delete  Undo    C  Clear";
+    NSDictionary *smallAttributes = @{NSFontAttributeName: small};
+    CGFloat sensitivityWidth = [sensitivity sizeWithAttributes:smallAttributes].width;
+    CGFloat keysWidth = [keys sizeWithAttributes:smallAttributes].width;
+    BOOL stackedFooter = sensitivityWidth + keysWidth + 90 > width;
+    CGFloat footerTop = height - (stackedFooter ? 49 : 35);
+
+    NSRect transcript = TranscriptFrame(self.bounds.size);
+    [self drawTranscriptInRect:transcript foreground:bright muted:muted accent:mint];
+    CGFloat chartTop = NSMaxY(transcript) + 16;
+    NSRect card = NSMakeRect(panelInset, chartTop, width - 2 * panelInset, footerTop - chartTop - 13);
     [RGB(0x101a2b) setFill];
     [[NSBezierPath bezierPathWithRoundedRect:card xRadius:16 yRadius:16] fill];
-    NSRect plot = NSMakeRect(90, 400, width - 143, height - 486);
+    NSRect plot = NSMakeRect(90, NSMinY(card) + 43, width - 143, NSHeight(card) - 65);
     CGFloat base = NSMaxY(plot);
-    DrawText(@"Desk vibration (milli‑g)", 52, 371, small, muted);
+    DrawText(@"Desk vibration (milli‑g)", 52, chartTop + 14, small, muted);
     NSString *tapCount = [NSString stringWithFormat:@"%lu %@", (unsigned long)_morse.tapCount,
                           _morse.tapCount == 1 ? @"tap detected" : @"taps detected"];
     DrawText(tapCount, NSMaxX(plot) - [tapCount sizeWithAttributes:@{NSFontAttributeName: mono}].width,
-             371, mono, gold);
+             chartTop + 14, mono, gold);
 
-    double threshold = TapThreshold(_detector, _sensitivity);
     double peak = threshold;
     for (NSUInteger i = 0; i < historyLength; i++) peak = fmax(peak, _history[i]);
     double fullScale = 8;
@@ -367,15 +415,16 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
         NSString *message = self.sensorError ?: (now - _opened > 4
             ? @"The accelerometer is open, but macOS has sent no samples."
             : @"Connecting to the accelerometer…");
-        CGFloat textWidth = [message sizeWithAttributes:@{NSFontAttributeName: small}].width;
-        DrawText(message, (width - textWidth) / 2, NSMidY(plot) - 10, small, bright);
+        NSMutableParagraphStyle *center = [NSMutableParagraphStyle new];
+        center.alignment = NSTextAlignmentCenter;
+        [message drawInRect:NSMakeRect(NSMinX(card) + 18, NSMidY(plot) - 12, NSWidth(card) - 36, 34)
+             withAttributes:@{NSFontAttributeName: small, NSForegroundColorAttributeName: bright,
+                              NSParagraphStyleAttributeName: center}];
     }
 
-    NSString *sensitivity = [NSString stringWithFormat:@"↑/↓  Sensitivity   ·   Tap threshold %.1f milli‑g", threshold];
-    DrawText(sensitivity, 34, height - 35, small, muted);
-    NSString *keys = @"M  Mode    P  Pause    Delete  Undo    C  Clear";
-    DrawText(keys, width - 33 - [keys sizeWithAttributes:@{NSFontAttributeName: small}].width,
-             height - 35, small, muted);
+    DrawText(sensitivity, 34, footerTop, small, muted);
+    DrawText(keys, stackedFooter ? 34 : width - 33 - keysWidth,
+             footerTop + (stackedFooter ? 19 : 0), small, muted);
 }
 @end
 
@@ -389,14 +438,32 @@ static void DrawText(NSString *text, CGFloat x, CGFloat y, NSFont *font, NSColor
     NSTimer *_timer;
 }
 
+- (void)installMenu {
+    NSMenu *menu = [NSMenu new];
+    NSMenuItem *appItem = [[NSMenuItem alloc] initWithTitle:@"Desk Tap Morse" action:nil keyEquivalent:@""];
+    appItem.submenu = [[NSMenu alloc] initWithTitle:@"Desk Tap Morse"];
+    [appItem.submenu addItemWithTitle:@"Quit Desk Tap Morse" action:@selector(terminate:) keyEquivalent:@"q"];
+    [menu addItem:appItem];
+
+    NSMenuItem *viewItem = [[NSMenuItem alloc] initWithTitle:@"View" action:nil keyEquivalent:@""];
+    viewItem.submenu = [[NSMenu alloc] initWithTitle:@"View"];
+    NSMenuItem *fullScreen = [viewItem.submenu addItemWithTitle:@"Toggle Full Screen"
+                                                       action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
+    fullScreen.keyEquivalentModifierMask = NSEventModifierFlagControl | NSEventModifierFlagCommand;
+    [menu addItem:viewItem];
+    NSApp.mainMenu = menu;
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    [self installMenu];
     NSRect frame = NSMakeRect(0, 0, 900, 600);
     _window = [[NSWindow alloc] initWithContentRect:frame
         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
         | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
         backing:NSBackingStoreBuffered defer:NO];
     _window.title = @"Desk Tap Morse";
-    _window.contentMinSize = NSMakeSize(680, 545);
+    _window.contentMinSize = NSMakeSize(520, 480);
+    _window.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
     VibrationView *view = [[VibrationView alloc] initWithFrame:frame];
     _window.contentView = view;
     [_window makeFirstResponder:view];

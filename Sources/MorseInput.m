@@ -6,6 +6,7 @@
 static const NSTimeInterval DoubleTapGap = 0.45;
 static const NSTimeInterval LetterGap = 2.40;
 static const NSTimeInterval WordGap = 4.70;
+static NSString *const ErrorSignal = @"........";
 
 static NSString *DecodeSymbols(NSString *symbols) {
     static NSDictionary<NSString *, NSString *> *characters;
@@ -47,6 +48,7 @@ static NSString *DecodeSymbols(NSString *symbols) {
 - (NSString *)symbols { return _symbols; }
 - (NSString *)candidate { return !_pendingDot && _symbols.length ? DecodeSymbols(_symbols) : nil; }
 - (BOOL)pendingDot { return _pendingDot; }
+- (BOOL)pendingBackspace { return !_pendingDot && [_symbols isEqualToString:ErrorSignal]; }
 - (NSUInteger)tapCount { return _tapCount; }
 
 - (void)tapAt:(NSTimeInterval)time {
@@ -80,8 +82,12 @@ static NSString *DecodeSymbols(NSString *symbols) {
         _pendingDot = NO;
     }
     if (!_symbols.length) return;
-    if (_startsWord && _text.length && ![_text hasSuffix:@" "]) [_text appendString:@" "];
-    [_text appendString:DecodeSymbols(_symbols) ?: @"?"];
+    if (self.pendingBackspace) {
+        [self deleteLastCharacter];
+    } else {
+        if (_startsWord && _text.length && ![_text hasSuffix:@" "]) [_text appendString:@" "];
+        [_text appendString:DecodeSymbols(_symbols) ?: @"?"];
+    }
     [_symbols setString:@""];
     _startsWord = NO;
 }
@@ -91,14 +97,17 @@ static NSString *DecodeSymbols(NSString *symbols) {
     if (_text.length && ![_text hasSuffix:@" "]) [_text appendString:@" "];
 }
 
+- (void)deleteLastCharacter {
+    if (_text.length) [_text deleteCharactersInRange:NSMakeRange(_text.length - 1, 1)];
+}
+
 - (void)undo {
     if (_pendingDot) {
         _pendingDot = NO;
     } else if (_symbols.length) {
         [_symbols deleteCharactersInRange:NSMakeRange(_symbols.length - 1, 1)];
-    } else if (_text.length) {
-        [_text deleteCharactersInRange:NSMakeRange(_text.length - 1, 1)];
-        if ([_text hasSuffix:@" "]) [_text deleteCharactersInRange:NSMakeRange(_text.length - 1, 1)];
+    } else {
+        [self deleteLastCharacter];
     }
 }
 

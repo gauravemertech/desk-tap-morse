@@ -1,12 +1,7 @@
-# Desk Tap Morse v0.1.0
+# Desk Tap Morse v0.1.2
 
-First experimental release of a Mac app that turns desk taps into Morse text using the MacBook's built-in accelerometer.
+- Added a Backspace button and support for Morse’s eight-dot error signal. The Delete key also removes the last pending symbol or decoded character.
+- Added native macOS full screen, available from the green window button or Control–Command–F.
+- Improved resizing so the decoded text, live graph, and controls fit compact and full-screen windows.
 
-- Live vibration chart with detected impacts highlighted.
-- Morse decoding for letters, digits, and periods.
-- Automatic spacing for hands-free typing and manual spacing for practice.
-- Sensitivity adjustment, undo, and copy.
-
-Hands-free entry of `H` was verified on an M5 Pro MacBook Pro running macOS 27.2.1, and `HI GAURAV` was verified with a timed-input decoder test. Other configurations need verification.
-
-This is a source release. See the README for build instructions, related work, and acknowledgments.
+This is a source-only release. See the README for build instructions.

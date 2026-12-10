@@ -5,6 +5,7 @@
 @property (nonatomic, readonly) NSString *symbols;
 @property (nonatomic, readonly) NSString *candidate;
 @property (nonatomic, readonly) BOOL pendingDot;
+@property (nonatomic, readonly) BOOL pendingBackspace;
 @property (nonatomic, readonly) NSUInteger tapCount;
 @property (nonatomic) BOOL automaticSpacing;
 
