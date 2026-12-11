@@ -50,10 +50,12 @@ The app enables accelerometer reporting through IOKit, filters out the slow-movi
 ## Credits
 
 - [olvvier/apple-silicon-accelerometer](https://github.com/olvvier/apple-silicon-accelerometer) documents the Apple Silicon sensor, report layout, and scale.
-- [AbdullahFID/MacSlapApp](https://github.com/AbdullahFID/MacSlapApp) and [godigi’s driver-wake debugging](https://github.com/AbdullahFID/MacSlapApp/issues/2) provided a reference for waking the sensor.
+- [Tai Groot (taigrr)](https://github.com/taigrr/apple-silicon-accelerometer) is credited for the upstream sensor wake-up approach referenced in [godigi’s driver-wake debugging](https://github.com/AbdullahFID/MacSlapApp/issues/2#issuecomment-4556499615) for [AbdullahFID/MacSlapApp](https://github.com/AbdullahFID/MacSlapApp).
 - [Cody Collier's No Speaker](https://github.com/os6/nospeaker) inspired the idea of demonstrating a Mac's built-in hardware in an unexpected way.
 - The character map follows [ITU-R M.1677-1](https://www.itu.int/rec/R-REC-M.1677-1-200910-I/en). The app uses one tap for a dot and two quick taps for a dash.
 
 ## License
 
-[MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md) for upstream copyright and license information.
+
+Apple, MacBook, and macOS are trademarks of Apple Inc. Desk Tap Morse is an independent project.

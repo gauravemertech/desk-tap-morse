@@ -1,5 +1,5 @@
-# Desk Tap Morse v0.1.3
+# Desk Tap Morse v0.1.4
 
-Desk Tap Morse now starts in Auto mode. Pause about three seconds to finish a letter and about five seconds before starting the next word. Press M to switch modes.
+This release expands the accelerometer credits to include Tai Groot and bundles the full upstream MIT notice. It also adds Apple trademark attribution.
 
-This is a source-only release. See the README for build instructions.
+This is a source-only release. See the [README](README.md) for build instructions and [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and license details.
