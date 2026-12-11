@@ -1,7 +1,5 @@
-# Desk Tap Morse v0.1.2
+# Desk Tap Morse v0.1.3
 
-- Added a Backspace button and support for Morse’s eight-dot error signal. The Delete key also removes the last pending symbol or decoded character.
-- Added native macOS full screen, available from the green window button or Control–Command–F.
-- Improved resizing so the decoded text, live graph, and controls fit compact and full-screen windows.
+Desk Tap Morse now starts in Auto mode. Pause about three seconds to finish a letter and about five seconds before starting the next word. Press M to switch modes.
 
 This is a source-only release. See the README for build instructions.

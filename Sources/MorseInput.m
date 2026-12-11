@@ -40,6 +40,7 @@ static NSString *DecodeSymbols(NSString *symbols) {
     if (self) {
         _text = [NSMutableString string];
         _symbols = [NSMutableString string];
+        _automaticSpacing = YES;
     }
     return self;
 }

@@ -8,7 +8,7 @@ Place your MacBook on a firm desk and tap the surface close to it, using the sam
 
 | Control | Action |
 | --- | --- |
-| `M` | Toggle automatic spacing. Pause about 3 seconds after a letter and 5 seconds after a word. |
+| `M` | Switch between automatic and manual spacing. The app starts in automatic mode. Pause about 3 seconds after a letter and 5 seconds after a word. |
 | `Enter` | Finish a letter in manual mode. |
 | `Space` | Insert a word space in manual mode. |
 | `↑` / `↓` | Increase or decrease sensitivity. |
